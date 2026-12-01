@@ -17,7 +17,6 @@ def create_app(config_class=Config):
         app.config['UPLOAD_FOLDER'],
         os.path.join(app.config['UPLOAD_FOLDER'], 'listings'),
         os.path.join(app.config['UPLOAD_FOLDER'], 'avatars'),
-        os.path.join(app.config['UPLOAD_FOLDER'], 'upi_qrs'),
         os.path.join(app.config['UPLOAD_FOLDER'], 'handover_qrs'),
         os.path.join(app.static_folder, 'images'),
         os.path.join(app.root_path, '..', 'instance')

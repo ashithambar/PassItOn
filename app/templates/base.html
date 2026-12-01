@@ -55,12 +55,6 @@
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'listings.index' %}active{% endif %}" href="{{ url_for('listings.index') }}"><i class="bi bi-grid-fill me-1"></i> Browse</a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'listings.buy' %}active{% endif %}" href="{{ url_for('listings.buy') }}"><i class="bi bi-bag me-1"></i> Buy Items</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'borrow.index' %}active{% endif %}" href="{{ url_for('borrow.index') }}"><i class="bi bi-arrow-left-right me-1"></i> Borrow Items</a>
-                    </li>
                     {% if current_user.is_authenticated %}
                         <li class="nav-item">
                             <a class="nav-link {% if request.endpoint == 'dashboard.my_listings' %}active{% endif %}" href="{{ url_for('dashboard.my_listings') }}"><i class="bi bi-tag me-1"></i> My Listings</a>
@@ -71,13 +65,6 @@
                     </li>
 
                     {% if current_user.is_authenticated %}
-                        <!-- Sell Item Button -->
-                        <li class="nav-item my-1 my-xxl-0">
-                            <a class="btn btn-campus btn-sm d-flex align-items-center gap-1" href="{{ url_for('listings.create') }}">
-                                <i class="bi bi-plus-circle-fill"></i> Sell an Item
-                            </a>
-                        </li>
-
                         <!-- Chat Icon with live badge -->
                         <li class="nav-item">
                             <a class="nav-link position-relative px-2" href="{{ url_for('chat.index') }}" title="Campus Messages">
@@ -216,15 +203,12 @@
                 </div>
 
                 <div class="col-lg-2 col-md-6">
-                    <h6 class="text-white fw-bold mb-3">Explore</h6>
+                    <h6 class="text-white fw-bold mb-3">Marketplace</h6>
                     <ul class="list-unstyled small d-flex flex-column gap-2">
                         <li><a href="{{ url_for('listings.index') }}">All Items</a></li>
-                        <li><a href="{{ url_for('listings.buy') }}">Buy Items</a></li>
-                        <li><a href="{{ url_for('borrow.index') }}">Borrow Items</a></li>
                         <li><a href="{{ url_for('listings.index', category='books') }}">Textbooks & Notes</a></li>
                         <li><a href="{{ url_for('listings.index', category='calculators') }}">Calculators</a></li>
                         <li><a href="{{ url_for('listings.index', category='lab-equipment') }}">Lab Equipment</a></li>
-                        <li><a href="{{ url_for('listings.create') }}">Sell an Item</a></li>
                     </ul>
                 </div>
 
@@ -244,7 +228,7 @@
                         <div class="fw-semibold text-white mb-1">PassItOn – College Mini-Project</div>
                         <div>Python Flask • SQLite • Flask-Login</div>
                         <div>QR Generation & Camera Scan</div>
-                        <div>Demo UPI / GPay Flow</div>
+                        <div>Cash on Delivery</div>
                         <div class="mt-2 text-warning fw-semibold">Local Run: 127.0.0.1:5000</div>
                     </div>
                 </div>

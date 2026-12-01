@@ -93,11 +93,7 @@ class ProfileEditForm(FlaskForm):
     department = SelectField('Department', choices=DEPARTMENT_CHOICES, validators=[DataRequired()])
     year_semester = SelectField('Year / Semester', choices=YEAR_CHOICES, validators=[DataRequired()])
     college = StringField('College Name', validators=[DataRequired(), Length(max=150)])
-    upi_id = StringField('Your UPI ID (e.g. username@okhdfcbank)', validators=[Optional(), Length(max=100)])
     profile_pic = FileField('Change Profile Picture', validators=[
-        FileAllowed(['jpg', 'png', 'jpeg', 'webp'], 'Images only!')
-    ])
-    upi_qr = FileField('Upload Your Personal UPI QR Image (Optional)', validators=[
         FileAllowed(['jpg', 'png', 'jpeg', 'webp'], 'Images only!')
     ])
     submit = SubmitField('Save Profile Changes')
@@ -109,11 +105,10 @@ class ListingForm(FlaskForm):
         Length(min=3, max=150, message="Title must be between 3 and 150 characters")
     ])
     category_id = SelectField('Category', coerce=int, validators=[DataRequired()])
-    listing_type = SelectField('Available For', choices=[
-        ('sell_only', 'Sell Only'),
-        ('borrow_only', 'Borrow Only'),
-        ('sell_and_borrow', 'Sell and Borrow')
-    ], default='sell_only', validators=[DataRequired()])
+    listing_type = RadioField('How do you want to list this item?', choices=[
+        ('buy', 'Buy'),
+        ('borrow', 'Borrow')
+    ], validators=[DataRequired()])
     description = TextAreaField('Detailed Description', validators=[
         DataRequired(), 
         Length(min=10, message="Please write a clear description (at least 10 chars)")
@@ -152,8 +147,8 @@ class ListingForm(FlaskForm):
     submit = SubmitField('Publish Listing')
 
     def validate_price(self, field):
-        if self.listing_type.data in {'sell_only', 'sell_and_borrow'} and (field.data is None or field.data < 1):
-            raise ValidationError("Enter a selling price of at least ₹1 for listings available to purchase.")
+        if self.listing_type.data == 'buy' and (field.data is None or field.data < 1):
+            raise ValidationError("Enter a price of at least ₹1 for items available to buy.")
 
 
 class BorrowRequestForm(FlaskForm):
@@ -171,27 +166,11 @@ class BorrowRequestForm(FlaskForm):
 
 
 class OrderRequestForm(FlaskForm):
-    payment_method = RadioField('Payment Method', choices=[
-        ('upi', 'UPI / GPay Demo QR Code (Fast & Digital)'),
-        ('cash', 'Cash on Campus Handover')
-    ], default='upi', validators=[DataRequired()])
     notes = TextAreaField('Handover Note for Seller (e.g., "Available to meet today at 4 PM near Block 3")', validators=[
         Optional(), 
         Length(max=300)
     ])
     submit = SubmitField('Send Purchase Request')
-
-
-class PaymentProofForm(FlaskForm):
-    transaction_reference = StringField('UPI Reference / UTR Number / Transaction ID', validators=[
-        DataRequired(),
-        Length(min=6, max=60, message="Enter a valid transaction reference/UTR")
-    ])
-    proof_image = FileField('Payment Screenshot (Optional)', validators=[
-        Optional(),
-        FileAllowed(['jpg', 'png', 'jpeg', 'webp'], 'Images only!')
-    ])
-    submit = SubmitField('I Have Completed Payment')
 
 
 class HandoverVerifyForm(FlaskForm):

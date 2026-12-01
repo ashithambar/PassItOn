@@ -44,19 +44,16 @@ Designed specifically for college campuses to let students buy, sell, and borrow
 
 ### 6. Order Request Lifecycle & Reservation
 - Multi-step status progression with interactive timeline:
-  `Request Sent` ➔ `Seller Accepted` ➔ `Payment Pending` ➔ `Payment Completed` ➔ `Payment Confirmed` ➔ `Handover Pending` ➔ `Completed`
+  `Request Sent` ➔ `Seller Accepted` ➔ `Handover Pending` ➔ `Completed`
 - Accepting a request automatically sets the listing to `Reserved`, preventing double-booking by other buyers.
 - Rejection or cancellation safely returns the listing to `Available`.
 
-### 7. Demo UPI / GPay QR Payment Flow
-- **Prototype Banner**: Displays prominent disclaimer stating it is a simulation for academic demonstration.
-- Sellers can save their UPI ID (VPA) or upload their personal UPI QR image in their profile.
-- When UPI payment is chosen, buyer is presented with the seller's UPI ID, payment amount, and a scannable QR code.
-- Buyer enters their **UTR / Reference ID** and marks payment completed.
-- Seller reviews the reference ID and clicks **Confirm Payment Received** (or flags as not received).
+### 7. Cash on Delivery
+- Cash on Delivery is the only payment method for purchase orders.
+- Buyers pay the seller in cash during the in-person campus handover.
 
 ### 8. Secure QR Handover Verification
-- Once payment is confirmed (or immediately if Cash is selected upon acceptance), the server generates a single-use encrypted **Handover QR code** with a unique secure token (e.g., `HANDOVER-xxxx...`).
+- Once the seller accepts the order, the server generates a single-use encrypted **Handover QR code** with a unique secure token (e.g., `HANDOVER-xxxx...`).
 - When students meet on campus:
   - Buyer displays the QR code on their phone screen.
   - Seller opens the verification page and scans the QR code using their camera (powered by `html5-qrcode`).
@@ -112,7 +109,7 @@ Designed specifically for college campuses to let students buy, sell, and borrow
 | **Database** | SQLite + SQLAlchemy | Relational schema with foreign keys and cascading relationships |
 | **Authentication** | Flask-Login + Werkzeug | Session management, password hashing, role-based access |
 | **Form & CSRF** | Flask-WTF + WTForms | Server-side validation, CSRF tokens, file upload constraints |
-| **QR Generation** | `qrcode` + Pillow | Dynamic generation of Handover and UPI QR codes |
+| **QR Generation** | `qrcode` + Pillow | Generation of single-use Handover QR codes |
 | **QR Scanning** | `html5-qrcode` | Client-side camera QR scanning with manual code fallback |
 | **Frontend** | Jinja2 + Bootstrap 5 | Responsive UI with custom college-themed CSS (`style.css`) |
 | **Charts** | Chart.js | Interactive dashboard analytics for administration |
@@ -136,7 +133,7 @@ c:\campus\
 │   │   ├── auth.py           # Register, login, logout, password reset, profile edit, report user
 │   │   ├── main.py           # Homepage, campus safety guide, about page
 │   │   ├── listings.py       # Browse, search/filters, create, edit, delete, smart price API
-│   │   ├── orders.py         # Purchase flow, demo UPI, QR handover, reviews
+│   │   ├── orders.py         # Cash-on-delivery purchase flow, QR handover, reviews
 │   │   ├── borrow.py         # Borrow requests, approvals, handovers, and returns
 │   │   ├── chat.py           # Student messaging, live polling API
 │   │   ├── dashboard.py      # User dashboard (listings, requests, purchases, wishlist, notifs)
@@ -150,7 +147,7 @@ c:\campus\
 │   │   │   ├── chat.js       # Live message polling and auto-scroll
 │   │   │   ├── qr_scanner.js # html5-qrcode camera integration + manual fallback
 │   │   │   └── admin_charts.js# Chart.js analytics for admin overview
-│   │   └── uploads/          # Static file uploads (listings, avatars, upi_qrs, handover_qrs)
+│   │   └── uploads/          # Static file uploads (listings, avatars, handover_qrs)
 │   └── templates/
 │       ├── base.html         # Base layout with navbar, alerts, footer
 │       ├── index.html        # Responsive Buy/Sell/Borrow homepage

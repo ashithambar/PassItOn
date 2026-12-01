@@ -60,6 +60,7 @@
                             <div class="small text-muted">{{ item.category.name }} · {{ item.condition }}</div>
                             <span class="badge badge-mode-borrow align-self-start mt-2">For Borrowing</span>
                             <h5 class="card-title fw-bold mt-1">{{ item.title }}</h5>
+                            {% if item.price > 0 %}<div class="fs-5 fw-bold text-teal mb-2">₹{{ "{:,.0f}".format(item.price) }}</div>{% endif %}
                             <p class="small text-muted">{{ item.description|truncate(150) }}</p>
                             <div class="small text-muted mb-1"><i class="bi bi-person me-1"></i>{{ item.seller.name }}</div>
                             <div class="small text-muted mb-3"><i class="bi bi-geo-alt me-1"></i>{{ item.location }}</div>

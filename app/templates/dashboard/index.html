@@ -140,7 +140,11 @@
                     <div class="text-center py-4 text-muted small">
                         <i class="bi bi-cart-x fs-2 d-block mb-1"></i>
                         You haven't requested any items yet.
-                        <div class="mt-2"><a href="{{ url_for('listings.index') }}" class="btn btn-campus btn-sm">Explore Campus Items</a></div>
+                        <div class="dashboard-marketplace-actions mt-2 d-flex flex-wrap justify-content-center gap-2">
+                            <a href="{{ url_for('listings.buy') }}" class="btn btn-campus btn-sm dashboard-marketplace-action">Buy</a>
+                            <a href="{{ url_for('listings.create') }}" class="btn btn-campus btn-sm dashboard-marketplace-action">Sell</a>
+                            <a href="{{ url_for('borrow.index') }}" class="btn btn-campus btn-sm dashboard-marketplace-action">Borrow</a>
+                        </div>
                     </div>
                 {% endif %}
             </div>

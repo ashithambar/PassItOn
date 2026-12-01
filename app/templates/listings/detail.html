@@ -75,12 +75,10 @@
                         {% else %}
                             <span class="badge badge-condition-used">Used</span>
                         {% endif %}
-                        {% if listing.listing_type == 'sell_only' %}
+                        {% if listing.listing_type == 'buy' %}
                             <span class="badge badge-mode-sale">For Sale</span>
-                        {% elif listing.listing_type == 'borrow_only' %}
-                            <span class="badge badge-mode-borrow">For Borrowing</span>
                         {% else %}
-                            <span class="badge badge-mode-both">For Sale & Borrowing</span>
+                            <span class="badge badge-mode-borrow">For Borrowing</span>
                         {% endif %}
                         <span class="text-muted small"><i class="bi bi-eye"></i> {{ listing.views_count }} views</span>
                     </div>
@@ -90,10 +88,10 @@
                 <h3 class="fw-bold mb-3">{{ listing.title }}</h3>
 
                 <!-- Price Tag & Discount -->
-                {% if listing.is_sellable %}
+                {% if listing.is_sellable or listing.price > 0 %}
                     <div class="p-3 bg-light rounded-3 mb-4 d-flex align-items-baseline gap-3">
                         <span class="display-6 fw-bold text-primary">₹{{ "{:,.0f}".format(listing.price) }}</span>
-                        {% if listing.original_price and listing.original_price > listing.price %}
+                        {% if listing.is_sellable and listing.original_price and listing.original_price > listing.price %}
                             <span class="text-muted text-decoration-line-through fs-5">₹{{ "{:,.0f}".format(listing.original_price) }}</span>
                             <span class="badge bg-danger-subtle text-danger px-2 py-1 fw-bold">
                                 Save {{ listing.discount_percent }}% OFF MRP

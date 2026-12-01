@@ -10,7 +10,7 @@
                 <div>
                     <span class="badge bg-primary-subtle text-primary px-3 py-1 rounded-pill fw-bold text-uppercase small">Step 1 of 3</span>
                     <h3 class="fw-bold mt-1 mb-1">Send Purchase Request</h3>
-                    <p class="text-muted small mb-0">Review details and choose your preferred payment method</p>
+                    <p class="text-muted small mb-0">Review details and place your Cash on Delivery order</p>
                 </div>
                 <a href="{{ url_for('listings.detail', listing_id=listing.id) }}" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-x-lg"></i> Cancel
@@ -41,32 +41,9 @@
             <form method="POST">
                 {{ form.hidden_tag() }}
 
-                <!-- Payment Method Selection (Feature 8 & 9) -->
-                <div class="mb-4">
-                    <label class="form-label fw-bold text-dark mb-2">Select Payment Method *</label>
-                    <div class="d-flex flex-column gap-3">
-                        {% for subfield in form.payment_method %}
-                            <div class="p-3 border rounded-3 bg-white d-flex align-items-start gap-3 cursor-pointer shadow-sm">
-                                <div class="pt-1">{{ subfield() }}</div>
-                                <div>
-                                    <label for="{{ subfield.id }}" class="fw-semibold text-dark mb-1 d-block cursor-pointer">
-                                        {% if subfield.data == 'upi' %}
-                                            <i class="bi bi-qr-code-scan text-teal me-1"></i> UPI / GPay Demo QR Code (Fast & Digital)
-                                        {% else %}
-                                            <i class="bi bi-cash-stack text-success me-1"></i> Cash on Campus Handover (In-Person)
-                                        {% endif %}
-                                    </label>
-                                    <p class="text-muted small mb-0">
-                                        {% if subfield.data == 'upi' %}
-                                            You will scan the seller's UPI QR code and submit a demo transaction reference ID on the next step.
-                                        {% else %}
-                                            Pay the exact cash amount directly to the seller when inspecting the item on campus.
-                                        {% endif %}
-                                    </p>
-                                </div>
-                            </div>
-                        {% endfor %}
-                    </div>
+                <div class="mb-4 p-3 border rounded-3 bg-white shadow-sm">
+                    <div class="fw-bold text-dark">Payment Method: Cash on Delivery</div>
+                    <p class="text-muted small mb-0 mt-1">Pay the seller in cash when the item is handed over on campus.</p>
                 </div>
 
                 <!-- Handover Note -->
@@ -78,7 +55,7 @@
 
                 <div class="alert alert-light border small text-muted mb-4">
                     <i class="bi bi-shield-check text-success me-1 fs-6"></i>
-                    <strong>PassItOn Protection:</strong> When the seller accepts, this item will be reserved for you. After payment is confirmed, an encrypted Handover QR code will be generated to conclude the exchange.
+                    <strong>PassItOn Protection:</strong> When the seller accepts, this item will be reserved for you and a secure Handover QR code will be generated for the campus exchange.
                 </div>
 
                 <div class="d-flex justify-content-end gap-2">

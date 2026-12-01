@@ -9,7 +9,7 @@
             <div class="d-flex align-items-center justify-content-between mb-4 pb-2 border-bottom">
                 <div>
                     <h3 class="fw-bold mb-1">Edit Student Profile</h3>
-                    <p class="text-muted small mb-0">Update your campus contact info and UPI payment details</p>
+                    <p class="text-muted small mb-0">Update your campus contact information</p>
                 </div>
                 <a href="{{ url_for('auth.profile') }}" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-arrow-left"></i> Cancel
@@ -45,31 +45,6 @@
                     <div class="col-12">
                         <label class="form-label small fw-semibold">College / Campus</label>
                         {{ form.college(class="form-control" + (" is-invalid" if form.college.errors else "")) }}
-                    </div>
-
-                    <!-- UPI Details Section (Feature 9) -->
-                    <div class="col-12 mt-4">
-                        <div class="p-3 bg-light rounded-3 border">
-                            <h6 class="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
-                                <i class="bi bi-qr-code-scan text-teal"></i> Demo UPI / GPay Payment Settings
-                            </h6>
-                            <p class="text-muted small mb-3">
-                                When a buyer purchases your item via UPI, your UPI ID or custom QR code will be presented to them to make scanning easy.
-                            </p>
-
-                            <div class="row g-3">
-                                <div class="col-md-6">
-                                    <label class="form-label small fw-semibold">Your UPI ID (VPA)</label>
-                                    {{ form.upi_id(class="form-control", placeholder="e.g. yourname@oksbi or student@paytm") }}
-                                    <small class="text-muted">If you don't upload a QR image, the platform dynamically generates a UPI QR from this ID.</small>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label small fw-semibold">Upload Personal UPI/GPay QR Image (Optional)</label>
-                                    {{ form.upi_qr(class="form-control") }}
-                                    <small class="text-muted">Screenshot from GPay/PhonePe/Paytm (JPG, PNG)</small>
-                                </div>
-                            </div>
-                        </div>
                     </div>
 
                     <!-- Profile Picture Upload -->

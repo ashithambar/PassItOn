@@ -57,17 +57,13 @@
                                 <div class="fw-bold text-teal">₹{{ "{:,.0f}".format(order.listing.price) }}</div>
                             </td>
                             <td>
-                                <span class="badge bg-light text-dark border small text-uppercase">{{ order.payment_method }}</span>
-                                {% if order.payment and order.payment.status %}
-                                    <div class="text-muted" style="font-size: 0.7rem;">{{ order.payment.status|capitalize }}</div>
-                                {% endif %}
+                                <span class="badge bg-light text-dark border small">Cash on Delivery</span>
                             </td>
                             <td>
                                 <span class="badge 
                                     {% if order.status == 'completed' %}bg-success
                                     {% elif order.status in ['rejected', 'cancelled'] %}bg-danger
                                     {% elif order.status == 'handover_pending' %}bg-primary
-                                    {% elif order.status == 'payment_completed' %}bg-info text-dark
                                     {% else %}bg-warning text-dark{% endif %}">
                                     {{ order.status|replace('_', ' ')|capitalize }}
                                 </span>

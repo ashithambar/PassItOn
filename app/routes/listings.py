@@ -121,9 +121,7 @@ def buy():
     category_slug = request.args.get('category', '').strip()
     condition = request.args.get('condition', '').strip()
     sort_by = request.args.get('sort', 'newest')
-    query = Listing.query.filter_by(status='available').filter(
-        Listing.listing_type.in_(['sell_only', 'sell_and_borrow'])
-    )
+    query = Listing.query.filter_by(status='available', listing_type='buy')
 
     if query_text:
         query = query.filter(db.or_(

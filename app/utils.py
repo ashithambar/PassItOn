@@ -73,40 +73,11 @@ def generate_handover_qr(order_number):
     qr.add_data(qr_data)
     qr.make(fit=True)
     
-    img = qr.make_image(fill_color="#A53860", back_color="white")
+    img = qr.make_image(fill_color="#1d3557", back_color="#ffffff")
     img.save(file_path)
     
     relative_path = f"uploads/handover_qrs/{qr_filename}"
     return token, relative_path
-
-
-def generate_dynamic_upi_qr(upi_id, payee_name, amount):
-    """
-    Generates a UPI Payment QR code dynamically
-    """
-    target_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'upi_qrs')
-    os.makedirs(target_dir, exist_ok=True)
-    
-    qr_filename = f"upi_{uuid.uuid4().hex[:10]}.png"
-    file_path = os.path.join(target_dir, qr_filename)
-    
-    # UPI standard deep link URI
-    clean_name = payee_name.replace(" ", "%20")
-    upi_uri = f"upi://pay?pa={upi_id}&pn={clean_name}&am={amount:.2f}&cu=INR&tn=PassItOn%20Item%20Purchase"
-    
-    qr = qrcode.QRCode(
-        version=1,
-        error_correction=qrcode.constants.ERROR_CORRECT_M,
-        box_size=8,
-        border=3,
-    )
-    qr.add_data(upi_uri)
-    qr.make(fit=True)
-    
-    img = qr.make_image(fill_color="#450920", back_color="white")
-    img.save(file_path)
-    
-    return f"uploads/upi_qrs/{qr_filename}"
 
 
 def calculate_smart_price(category_id, condition, original_price=None, item_age_months=0):

@@ -1,20 +1,14 @@
 import secrets
 from datetime import datetime
-from flask import Blueprint, render_template, redirect, url_for, flash, request, abort, jsonify
+from flask import Blueprint, render_template, redirect, url_for, flash, abort
 from flask_login import login_required, current_user
-from app.models import db, Order, Payment, HandoverRecord, Listing, User, Review, Wishlist, BorrowRequest
-from app.forms import OrderRequestForm, PaymentProofForm, HandoverVerifyForm, ReviewForm
-from app.utils import (
-    generate_handover_qr, generate_dynamic_upi_qr, 
-    create_notification, save_uploaded_file
-)
+from app.models import db, Order, HandoverRecord, Listing, Review, Wishlist, BorrowRequest
+from app.forms import OrderRequestForm, HandoverVerifyForm, ReviewForm
+from app.utils import generate_handover_qr, create_notification
 
 orders_bp = Blueprint('orders', __name__)
 
-ACTIVE_ORDER_STATUSES = (
-    'request_sent', 'accepted', 'payment_pending', 'payment_completed',
-    'payment_confirmed', 'handover_pending'
-)
+ACTIVE_ORDER_STATUSES = ('request_sent', 'handover_pending')
 
 
 def release_listing_if_unreserved(order):
@@ -51,7 +45,7 @@ def request_item(listing_id):
     existing_order = Order.query.filter_by(
         listing_id=listing.id,
         buyer_id=current_user.id
-    ).filter(Order.status.in_(['request_sent', 'accepted', 'payment_pending', 'payment_completed', 'handover_pending'])).first()
+    ).filter(Order.status.in_(ACTIVE_ORDER_STATUSES)).first()
     
     if existing_order:
         flash("You already have an active request/order for this item.", "info")
@@ -66,23 +60,13 @@ def request_item(listing_id):
             listing_id=listing.id,
             buyer_id=current_user.id,
             seller_id=listing.seller_id,
-            payment_method=form.payment_method.data,
+            payment_method='cash',
             notes=form.notes.data.strip() if form.notes.data else None,
             status='request_sent'
         )
         db.session.add(order)
         db.session.flush()
         
-        # Create initial payment record
-        payment = Payment(
-            order_id=order.id,
-            buyer_id=current_user.id,
-            seller_id=listing.seller_id,
-            amount=listing.price,
-            payment_method=form.payment_method.data,
-            status='pending'
-        )
-        db.session.add(payment)
         db.session.commit()
         
         # Notify seller
@@ -111,18 +95,7 @@ def detail(order_id):
     if current_user.id not in (order.buyer_id, order.seller_id) and not current_user.is_admin:
         abort(403)
         
-    payment_form = PaymentProofForm()
     verify_form = HandoverVerifyForm()
-    
-    # Generate UPI QR image path if payment method is UPI and seller hasn't provided a manual image
-    dynamic_upi_qr = None
-    if order.payment_method == 'upi' and order.seller.upi_id:
-        if not order.seller.upi_qr_image:
-            dynamic_upi_qr = generate_dynamic_upi_qr(
-                upi_id=order.seller.upi_id,
-                payee_name=order.seller.name,
-                amount=order.payment.amount if order.payment else order.listing.price
-            )
             
     # Check if current user has already submitted a review
     existing_review = Review.query.filter_by(order_id=order.id, reviewer_id=current_user.id).first()
@@ -130,9 +103,7 @@ def detail(order_id):
     return render_template(
         'orders/detail.html',
         order=order,
-        payment_form=payment_form,
         verify_form=verify_form,
-        dynamic_upi_qr=dynamic_upi_qr,
         existing_review=existing_review
     )
 
@@ -158,21 +129,16 @@ def accept_request(order_id):
 
     # Reserve listing
     order.listing.status = 'reserved'
-    
-    if order.payment_method == 'upi':
-        order.status = 'payment_pending'
-    else:
-        # Cash on handover skips online payment
-        order.status = 'handover_pending'
-        # Generate handover QR for cash order
-        if not order.handover:
-            token, qr_path = generate_handover_qr(order.order_number)
-            handover = HandoverRecord(
-                order_id=order.id,
-                token=token,
-                qr_image_path=qr_path
-            )
-            db.session.add(handover)
+    order.payment_method = 'cash'
+    order.status = 'handover_pending'
+    if not order.handover:
+        token, qr_path = generate_handover_qr(order.order_number)
+        handover = HandoverRecord(
+            order_id=order.id,
+            token=token,
+            qr_image_path=qr_path
+        )
+        db.session.add(handover)
             
     db.session.commit()
     
@@ -223,7 +189,7 @@ def cancel_order(order_id):
     if not order or (order.buyer_id != current_user.id and not current_user.is_admin):
         abort(403)
         
-    if order.status in ['completed', 'payment_confirmed']:
+    if order.status == 'completed':
         flash("Order cannot be cancelled at this stage.", "danger")
         return redirect(url_for('orders.detail', order_id=order.id))
         
@@ -242,114 +208,6 @@ def cancel_order(order_id):
     
     flash("Order cancelled successfully.", "info")
     return redirect(url_for('dashboard.my_purchases'))
-
-
-@orders_bp.route('/<int:order_id>/submit-payment', methods=['POST'])
-@login_required
-def submit_payment(order_id):
-    order = db.session.get(Order, order_id)
-    if not order or order.buyer_id != current_user.id:
-        abort(403)
-        
-    form = PaymentProofForm()
-    if form.validate_on_submit():
-        ref_id = form.transaction_reference.data.strip()
-        
-        proof_path = None
-        if form.proof_image.data:
-            proof_path = save_uploaded_file(form.proof_image.data, folder_name='upi_qrs')
-            
-        if not order.payment:
-            order.payment = Payment(
-                order_id=order.id,
-                buyer_id=order.buyer_id,
-                seller_id=order.seller_id,
-                amount=order.listing.price,
-                payment_method='upi'
-            )
-            
-        order.payment.transaction_reference = ref_id
-        if proof_path:
-            order.payment.proof_image = proof_path
-        order.payment.status = 'submitted'
-        order.status = 'payment_completed'
-        
-        db.session.commit()
-        
-        create_notification(
-            user_id=order.seller_id,
-            title="Payment Marked by Buyer!",
-            message=f"{current_user.name} submitted payment ref: {ref_id} for '{order.listing.title}'. Please verify.",
-            link=url_for('orders.detail', order_id=order.id),
-            notification_type='payment_submitted'
-        )
-        
-        flash("Payment marked as completed! Seller will verify and confirm.", "success")
-    else:
-        flash("Please enter a valid transaction reference / UTR number.", "danger")
-        
-    return redirect(url_for('orders.detail', order_id=order.id))
-
-
-@orders_bp.route('/<int:order_id>/confirm-payment', methods=['POST'])
-@login_required
-def confirm_payment(order_id):
-    order = db.session.get(Order, order_id)
-    if not order or (order.seller_id != current_user.id and not current_user.is_admin):
-        abort(403)
-        
-    if order.payment:
-        order.payment.status = 'confirmed'
-        order.payment.confirmed_at = datetime.utcnow()
-        
-    order.status = 'handover_pending'
-    
-    # Generate Handover QR for buyer
-    if not order.handover:
-        token, qr_path = generate_handover_qr(order.order_number)
-        handover = HandoverRecord(
-            order_id=order.id,
-            token=token,
-            qr_image_path=qr_path
-        )
-        db.session.add(handover)
-        
-    db.session.commit()
-    
-    create_notification(
-        user_id=order.buyer_id,
-        title="Payment Confirmed by Seller!",
-        message=f"Seller {current_user.name} confirmed your payment! Your Handover QR code is ready.",
-        link=url_for('orders.detail', order_id=order.id),
-        notification_type='payment_confirmed'
-    )
-    
-    flash("Payment confirmed! Handover QR code has been generated for the buyer.", "success")
-    return redirect(url_for('orders.detail', order_id=order.id))
-
-
-@orders_bp.route('/<int:order_id>/reject-payment', methods=['POST'])
-@login_required
-def reject_payment(order_id):
-    order = db.session.get(Order, order_id)
-    if not order or (order.seller_id != current_user.id and not current_user.is_admin):
-        abort(403)
-        
-    if order.payment:
-        order.payment.status = 'failed'
-    order.status = 'payment_pending'
-    db.session.commit()
-    
-    create_notification(
-        user_id=order.buyer_id,
-        title="Payment Not Received Notice",
-        message=f"Seller {current_user.name} could not verify your payment reference. Please check and re-submit.",
-        link=url_for('orders.detail', order_id=order.id),
-        notification_type='payment_rejected'
-    )
-    
-    flash("Payment marked as not received. Buyer has been notified.", "warning")
-    return redirect(url_for('orders.detail', order_id=order.id))
 
 
 @orders_bp.route('/<int:order_id>/verify-handover', methods=['GET', 'POST'])

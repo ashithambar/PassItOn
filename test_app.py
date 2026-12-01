@@ -21,6 +21,8 @@ class PassItOnTestCase(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertIn(b"PassItOn", res.data)
         self.assertIn(b"One student's unused item becomes another student's useful item", res.data)
+        self.assertNotIn(b"campus listings", res.data)
+        self.assertNotIn(b"student community members", res.data)
 
         res = self.client.get('/safety')
         self.assertEqual(res.status_code, 200)
@@ -81,6 +83,7 @@ class PassItOnTestCase(unittest.TestCase):
         res = self.client.post('/listings/create', data={
             'title': test_title,
             'category_id': cat_id,
+            'listing_type': 'buy',
             'description': 'Working condition, 240 functions, ideal for 1st year engineering physics.',
             'condition': 'Good',
             'price': '350',
@@ -113,12 +116,10 @@ class PassItOnTestCase(unittest.TestCase):
     def test_05_complete_order_and_qr_handover_flow(self):
         """
         Complete end-to-end lifecycle test:
-        1. Buyer requests item with UPI payment method
-        2. Seller receives and accepts request -> item reserved, payment pending
-        3. Buyer submits UPI transaction reference ID -> payment completed
-        4. Seller confirms payment -> order enters handover_pending, Handover QR generated
-        5. Seller verifies buyer's Handover QR token -> order completed, item sold
-        6. Buyer submits review & 5-star rating
+        1. Buyer places an order using Cash on Delivery
+        2. Seller accepts the request -> item reserved and Handover QR generated
+        3. Seller verifies buyer's Handover QR token -> order completed, item sold
+        4. Buyer submits review & 5-star rating
         """
         # Find an available listing created by Aarav
         with self.app.app_context():
@@ -128,8 +129,11 @@ class PassItOnTestCase(unittest.TestCase):
 
         # 1. Buyer (Priya) logs in and requests item
         self.client.post('/auth/login', data={'email': 'priya@campus.edu', 'password': 'Student@123'})
+        checkout = self.client.get(f'/orders/request/{item_id}')
+        self.assertEqual(checkout.status_code, 200)
+        self.assertIn(b"Payment Method: Cash on Delivery", checkout.data)
+        self.assertNotIn(b"UPI", checkout.data)
         res = self.client.post(f'/orders/request/{item_id}', data={
-            'payment_method': 'upi',
             'notes': 'Meeting at Library lawn at 5 PM'
         }, follow_redirects=True)
         self.assertEqual(res.status_code, 200)
@@ -139,6 +143,8 @@ class PassItOnTestCase(unittest.TestCase):
             order = Order.query.filter_by(listing_id=item_id, buyer_id=User.query.filter_by(email='priya@campus.edu').first().id).order_by(Order.id.desc()).first()
             self.assertIsNotNone(order)
             self.assertEqual(order.status, 'request_sent')
+            self.assertEqual(order.payment_method, 'cash')
+            self.assertIsNone(order.payment)
             order_id = order.id
 
         self.client.get('/auth/logout')
@@ -151,39 +157,13 @@ class PassItOnTestCase(unittest.TestCase):
 
         with self.app.app_context():
             o = db.session.get(Order, order_id)
-            self.assertEqual(o.status, 'payment_pending')
-            self.assertEqual(o.listing.status, 'reserved')
-
-        self.client.get('/auth/logout')
-
-        # 3. Buyer (Priya) submits UPI transaction reference ID
-        self.client.post('/auth/login', data={'email': 'priya@campus.edu', 'password': 'Student@123'})
-        res = self.client.post(f'/orders/{order_id}/submit-payment', data={
-            'transaction_reference': 'UPI/TEST/9988776655'
-        }, follow_redirects=True)
-        self.assertEqual(res.status_code, 200)
-        self.assertIn(b"Payment marked as completed", res.data)
-
-        with self.app.app_context():
-            o = db.session.get(Order, order_id)
-            self.assertEqual(o.status, 'payment_completed')
-
-        self.client.get('/auth/logout')
-
-        # 4. Seller (Aarav) confirms payment -> Handover QR generated
-        self.client.post('/auth/login', data={'email': 'aarav@campus.edu', 'password': 'Student@123'})
-        res = self.client.post(f'/orders/{order_id}/confirm-payment', follow_redirects=True)
-        self.assertEqual(res.status_code, 200)
-        self.assertIn(b"Payment confirmed", res.data)
-
-        with self.app.app_context():
-            o = db.session.get(Order, order_id)
             self.assertEqual(o.status, 'handover_pending')
+            self.assertEqual(o.listing.status, 'reserved')
             self.assertIsNotNone(o.handover)
             self.assertFalse(o.handover.is_used)
             handover_token = o.handover.token
 
-        # 5. Seller verifies Handover QR code with security token
+        # 3. Seller verifies buyer's Handover QR token
         res = self.client.post(f'/orders/{order_id}/verify-handover', data={
             'token': handover_token
         }, follow_redirects=True)
@@ -198,7 +178,7 @@ class PassItOnTestCase(unittest.TestCase):
 
         self.client.get('/auth/logout')
 
-        # 6. Buyer submits 5-star review
+        # 4. Buyer submits 5-star review
         self.client.post('/auth/login', data={'email': 'priya@campus.edu', 'password': 'Student@123'})
         res = self.client.post(f'/orders/{order_id}/review', data={
             'rating': '5',

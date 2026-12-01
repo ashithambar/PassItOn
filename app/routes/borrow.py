@@ -10,8 +10,7 @@ from app.models import BorrowRequest, Category, Listing, Order, db
 borrow_bp = Blueprint('borrow', __name__)
 
 ACTIVE_ORDER_STATUSES = (
-    'request_sent', 'accepted', 'payment_pending', 'payment_completed',
-    'payment_confirmed', 'handover_pending'
+    'request_sent', 'handover_pending'
 )
 
 
@@ -21,9 +20,7 @@ def index():
     category_slug = request.args.get('category', '').strip()
     condition = request.args.get('condition', '').strip()
     sort_by = request.args.get('sort', 'newest')
-    query = Listing.query.filter_by(status='available').filter(
-        Listing.listing_type.in_(['borrow_only', 'sell_and_borrow'])
-    )
+    query = Listing.query.filter_by(status='available', listing_type='borrow')
 
     if query_text:
         query = query.filter(db.or_(

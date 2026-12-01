@@ -1,10 +1,12 @@
 import re
 import unittest
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from app import create_app
 from app.config import Config
-from app.models import BorrowRequest, Category, HandoverRecord, Listing, Order, User, db
+from app.migrations import upgrade_schema
+from app.models import BorrowRequest, Category, HandoverRecord, Listing, Order, Payment, User, db
 from sqlalchemy.orm import configure_mappers
 
 
@@ -59,6 +61,48 @@ class ListingSetupTests(unittest.TestCase):
         self.assertIsNotNone(count, f"Homepage category count for {slug} was not rendered")
         return int(count.group(1))
 
+    def test_homepage_actions_are_buy_sell_borrow(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        hero = re.search(rb'<section class="hero-banner.*?</section>', response.data, re.DOTALL)
+        self.assertIsNotNone(hero)
+        hero = hero.group(0)
+        self.assertIn(b'href="/listings/buy"', hero)
+        self.assertIn(b'href="/listings/create"', hero)
+        self.assertIn(b'href="/borrow/"', hero)
+        self.assertIn(b">Buy", hero)
+        self.assertIn(b">Sell", hero)
+        self.assertIn(b">Borrow", hero)
+        self.assertNotIn(b"Explore Items", hero)
+        self.assertNotIn(b"Post an Item", hero)
+        self.assertNotIn(b"Borrow something", hero)
+
+    def test_dashboard_explore_action_is_replaced_by_buy_sell_borrow(self):
+        response = self.client.get("/dashboard/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'href="/listings/buy"', response.data)
+        self.assertIn(b'href="/listings/create"', response.data)
+        self.assertIn(b'href="/borrow/"', response.data)
+        self.assertIn(b">Buy</a>", response.data)
+        self.assertIn(b">Sell</a>", response.data)
+        self.assertIn(b">Borrow</a>", response.data)
+        self.assertNotIn(b"Explore Campus Items", response.data)
+        self.assertEqual(response.data.count(b" dashboard-marketplace-action\">"), 3)
+
+        nav = re.search(rb"<nav\b.*?</nav>", response.data, re.DOTALL).group(0)
+        self.assertNotIn(b'href="/listings/buy"', nav)
+        self.assertNotIn(b'href="/listings/create"', nav)
+        self.assertNotIn(b'href="/borrow/"', nav)
+
+        stylesheet = self.client.get("/static/css/style.css").get_data(as_text=True)
+        self.assertIn(
+            ".dashboard-marketplace-actions > a.dashboard-marketplace-action", stylesheet
+        )
+        self.assertIn("border-radius: 6px;", stylesheet)
+        self.assertIn("flex: 0 0 76px;", stylesheet)
+        self.assertIn("width: 76px;", stylesheet)
+        self.assertIn("height: 38px;", stylesheet)
+
     def create_buyer(self, email="buyer@example.com"):
         buyer = User(
             name="Test Buyer",
@@ -98,7 +142,7 @@ class ListingSetupTests(unittest.TestCase):
                 condition="Good",
                 price=250,
                 location="Campus Library",
-                listing_type="sell_and_borrow",
+                listing_type="borrow",
                 status="available",
             )
             db.session.add(listing)
@@ -130,7 +174,7 @@ class ListingSetupTests(unittest.TestCase):
         self.assertEqual(self.client.get("/dashboard/my-listings").status_code, 200)
         self.assertEqual(self.client.get("/borrow/my").status_code, 200)
         self.assertEqual(self.client.get(f"/borrow/request/{listing_id}").status_code, 200)
-        self.assertEqual(self.client.get(f"/orders/request/{listing_id}").status_code, 200)
+        self.assertEqual(self.client.get(f"/orders/request/{listing_id}").status_code, 302)
         self.assertEqual(self.client.get(f"/orders/{order_id}").status_code, 200)
 
     def test_buy_request_accepts_available_items_and_rejects_sold_items(self):
@@ -148,7 +192,7 @@ class ListingSetupTests(unittest.TestCase):
                 condition="Good",
                 price=100,
                 location="Campus Library",
-                listing_type="sell_only",
+                listing_type="buy",
                 status="available",
             )
             sold = Listing(
@@ -159,7 +203,7 @@ class ListingSetupTests(unittest.TestCase):
                 condition="Used",
                 price=50,
                 location="Campus Library",
-                listing_type="sell_only",
+                listing_type="buy",
                 status="sold",
             )
             db.session.add_all([available, sold])
@@ -172,7 +216,7 @@ class ListingSetupTests(unittest.TestCase):
         self.client.post("/auth/login", data={"email": "buyer@example.com", "password": "buyer-password"})
         response = self.client.post(
             f"/orders/request/{available_id}",
-            data={"payment_method": "cash", "notes": "Meet at the library"},
+            data={"notes": "Meet at the library"},
             follow_redirects=True,
         )
         self.assertEqual(response.status_code, 200)
@@ -180,7 +224,8 @@ class ListingSetupTests(unittest.TestCase):
         with self.app.app_context():
             order = Order.query.filter_by(listing_id=available_id, buyer_id=buyer_id).one()
             self.assertEqual(order.status, "request_sent")
-            self.assertEqual(order.payment.status, "pending")
+            self.assertEqual(order.payment_method, "cash")
+            self.assertIsNone(order.payment)
             self.assertEqual(order.listing.status, "available")
 
         sold_response = self.client.get(f"/orders/request/{sold_id}")
@@ -203,7 +248,7 @@ class ListingSetupTests(unittest.TestCase):
                 condition="Good",
                 price=0,
                 location="Engineering Lab",
-                listing_type="borrow_only",
+                listing_type="borrow",
                 status="available",
             )
             db.session.add(listing)
@@ -284,7 +329,7 @@ class ListingSetupTests(unittest.TestCase):
                 condition="Good",
                 price=0,
                 location="Engineering Lab",
-                listing_type="borrow_only",
+                listing_type="borrow",
                 status="available",
             )
             db.session.add(rejected_listing)
@@ -367,6 +412,7 @@ class ListingSetupTests(unittest.TestCase):
             data={
                 "title": "Campus Calculator",
                 "category_id": str(category_id),
+                "listing_type": "buy",
                 "description": "A working scientific calculator for campus use.",
                 "condition": "Good",
                 "price": "250",
@@ -389,6 +435,214 @@ class ListingSetupTests(unittest.TestCase):
 
         browse = self.client.get("/listings/")
         self.assertIn(b"Campus Calculator", browse.data)
+
+    def test_listing_type_is_required_and_items_are_exclusive_to_their_page(self):
+        with self.app.app_context():
+            category = Category(name="Books", slug="books", icon="bi-book")
+            db.session.add(category)
+            db.session.commit()
+            category_id = category.id
+
+        base_data = {
+            "title": "Selection Test Item",
+            "category_id": str(category_id),
+            "description": "A test item for the buy and borrow listing choices.",
+            "condition": "Good",
+            "price": "25",
+            "location": "Campus Library",
+        }
+
+        form_page = self.client.get("/listings/create")
+        self.assertIn(b"How do you want to list this item?", form_page.data)
+        self.assertIn(b"The item is available for purchase.", form_page.data)
+        self.assertIn(b"The item is available for temporary borrowing.", form_page.data)
+
+        missing_type = self.client.post(
+            "/listings/create",
+            data=base_data,
+        )
+        self.assertEqual(missing_type.status_code, 200)
+        with self.app.app_context():
+            self.assertIsNone(Listing.query.filter_by(title="Selection Test Item").first())
+
+        invalid_type_data = dict(base_data, listing_type="sell_and_borrow")
+        invalid_type = self.client.post("/listings/create", data=invalid_type_data)
+        self.assertEqual(invalid_type.status_code, 200)
+        with self.app.app_context():
+            self.assertIsNone(Listing.query.filter_by(title="Selection Test Item").first())
+
+        buy_data = dict(base_data, listing_type="buy", title="Buy-only Test Item")
+        buy_response = self.client.post("/listings/create", data=buy_data, follow_redirects=True)
+        self.assertEqual(buy_response.status_code, 200)
+
+        borrow_data = dict(base_data, listing_type="borrow", title="Borrow-only Test Item")
+        borrow_response = self.client.post("/listings/create", data=borrow_data, follow_redirects=True)
+        self.assertEqual(borrow_response.status_code, 200)
+
+        with self.app.app_context():
+            buy_item = Listing.query.filter_by(title="Buy-only Test Item").one()
+            borrow_item = Listing.query.filter_by(title="Borrow-only Test Item").one()
+            self.assertEqual(buy_item.listing_type, "buy")
+            self.assertEqual(borrow_item.listing_type, "borrow")
+
+        buy_page = self.client.get("/listings/buy")
+        borrow_page = self.client.get("/borrow/")
+        self.assertIn(b"Buy-only Test Item", buy_page.data)
+        self.assertNotIn(b"Borrow-only Test Item", buy_page.data)
+        self.assertNotIn(b"Buy-only Test Item", borrow_page.data)
+        self.assertIn(b"Borrow-only Test Item", borrow_page.data)
+        self.assertIn(b"\xe2\x82\xb925", borrow_page.data)
+
+    def test_listing_type_migration_normalizes_legacy_and_invalid_values(self):
+        with self.app.app_context():
+            category = Category(name="Migration Items", slug="migration-items", icon="bi-box")
+            db.session.add(category)
+            db.session.flush()
+            seller_id = User.query.filter_by(email="admin@example.com").one().id
+            listings = [
+                Listing(
+                    seller_id=seller_id,
+                    category_id=category.id,
+                    title=f"Legacy Item {listing_type}",
+                    description="A listing type migration test item.",
+                    condition="Good",
+                    price=10,
+                    location="Campus Library",
+                    listing_type=listing_type,
+                )
+                for listing_type in ("sell_only", "borrow_only", "sell_and_borrow", "invalid")
+            ]
+            db.session.add_all(listings)
+            db.session.commit()
+
+            upgrade_schema()
+            normalized = {
+                listing.title: listing.listing_type
+                for listing in Listing.query.filter(Listing.category_id == category.id).all()
+            }
+
+        self.assertEqual(normalized["Legacy Item sell_only"], "buy")
+        self.assertEqual(normalized["Legacy Item borrow_only"], "borrow")
+        self.assertEqual(normalized["Legacy Item sell_and_borrow"], "buy")
+        self.assertEqual(normalized["Legacy Item invalid"], "buy")
+
+    def test_payment_migration_converts_legacy_orders_to_cash_on_delivery(self):
+        with self.app.app_context():
+            category = Category(name="Order Migration", slug="order-migration", icon="bi-box")
+            buyer = self.create_buyer()
+            db.session.add(category)
+            db.session.flush()
+            seller = User.query.filter_by(email="admin@example.com").one()
+            listing = Listing(
+                seller_id=seller.id,
+                category_id=category.id,
+                title="Legacy Order Item",
+                description="An item for the payment method migration test.",
+                condition="Good",
+                price=100,
+                location="Campus Library",
+                listing_type="buy",
+                status="reserved",
+            )
+            db.session.add(listing)
+            db.session.flush()
+            order = Order(
+                order_number="ORD-LEGACY-PAYMENT",
+                listing_id=listing.id,
+                buyer_id=buyer.id,
+                seller_id=seller.id,
+                payment_method="upi",
+                status="payment_pending",
+            )
+            db.session.add(order)
+            db.session.flush()
+            payment = Payment(
+                order_id=order.id,
+                buyer_id=buyer.id,
+                seller_id=seller.id,
+                amount=listing.price,
+                payment_method="upi",
+                status="pending",
+            )
+            db.session.add(payment)
+            db.session.commit()
+            order_id = order.id
+
+            with patch("app.utils.generate_handover_qr", return_value=("legacy-token", "uploads/handover_qrs/legacy.png")):
+                upgrade_schema()
+
+            order = db.session.get(Order, order_id)
+            self.assertEqual(order.payment_method, "cash")
+            self.assertEqual(order.status, "handover_pending")
+            self.assertIsNotNone(order.handover)
+            self.assertEqual(order.payment.payment_method, "cash")
+
+    def test_cash_on_delivery_order_and_handover_flow(self):
+        with self.app.app_context():
+            category = Category(name="COD Items", slug="cod-items", icon="bi-box")
+            buyer = self.create_buyer()
+            db.session.add(category)
+            db.session.flush()
+            seller = User.query.filter_by(email="admin@example.com").one()
+            listing = Listing(
+                seller_id=seller.id,
+                category_id=category.id,
+                title="Cash on Delivery Item",
+                description="An item for the complete Cash on Delivery order flow.",
+                condition="Good",
+                price=100,
+                location="Campus Library",
+                listing_type="buy",
+                status="available",
+            )
+            db.session.add(listing)
+            db.session.commit()
+            listing_id = listing.id
+            buyer_id = buyer.id
+
+        self.client.get("/auth/logout")
+        self.client.post("/auth/login", data={"email": "buyer@example.com", "password": "buyer-password"})
+        checkout = self.client.get(f"/orders/request/{listing_id}")
+        self.assertIn(b"Payment Method: Cash on Delivery", checkout.data)
+        response = self.client.post(
+            f"/orders/request/{listing_id}",
+            data={"notes": "Meet at the library"},
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Payment Method: Cash on Delivery", response.data)
+
+        with self.app.app_context():
+            order = Order.query.filter_by(listing_id=listing_id, buyer_id=buyer_id).one()
+            self.assertEqual(order.payment_method, "cash")
+            self.assertEqual(order.status, "request_sent")
+            self.assertIsNone(order.payment)
+            order_id = order.id
+
+        self.client.get("/auth/logout")
+        self.client.post("/auth/login", data={"email": "admin@example.com", "password": "test-password"})
+        with patch("app.routes.orders.generate_handover_qr", return_value=("cod-token", "uploads/handover_qrs/cod.png")):
+            accepted = self.client.post(f"/orders/{order_id}/accept", follow_redirects=True)
+        self.assertEqual(accepted.status_code, 200)
+
+        with self.app.app_context():
+            order = db.session.get(Order, order_id)
+            self.assertEqual(order.status, "handover_pending")
+            self.assertIsNotNone(order.handover)
+
+        completed = self.client.post(
+            f"/orders/{order_id}/verify-handover",
+            data={"token": "cod-token"},
+            follow_redirects=True,
+        )
+        self.assertEqual(completed.status_code, 200)
+        with self.app.app_context():
+            order = db.session.get(Order, order_id)
+            self.assertEqual(order.status, "completed")
+            self.assertEqual(order.listing.status, "sold")
+
+        removed_payment_endpoint = self.client.post(f"/orders/{order_id}/submit-payment")
+        self.assertEqual(removed_payment_endpoint.status_code, 404)
 
     def test_smart_price_validation_and_default_avatar(self):
         with self.app.app_context():
@@ -459,6 +713,7 @@ class ListingSetupTests(unittest.TestCase):
             data={
                 "title": "Unsold Calculator",
                 "category_id": str(calculator_id),
+                "listing_type": "buy",
                 "description": "A working scientific calculator.",
                 "condition": "Good",
                 "price": "250",
@@ -520,6 +775,7 @@ class ListingSetupTests(unittest.TestCase):
             data={
                 "title": "Pending Sale Calculator",
                 "category_id": str(category_id),
+                "listing_type": "buy",
                 "description": "A working scientific calculator.",
                 "condition": "Good",
                 "price": "250",

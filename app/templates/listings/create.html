@@ -53,10 +53,22 @@
                         {% for error in form.condition.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
                     </div>
 
-                    <div class="col-md-6">
-                        <label class="form-label small fw-semibold" for="listing_type">Available For *</label>
-                        {{ form.listing_type(class="form-select" + (" is-invalid" if form.listing_type.errors else ""), id="listing_type") }}
-                        {% for error in form.listing_type.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">{{ form.listing_type.label.text }} *</label>
+                        <div class="row g-2">
+                            {% for value, label in form.listing_type.choices %}
+                                <div class="col-md-6">
+                                    <div class="form-check border rounded p-3 h-100">
+                                        <input class="form-check-input" type="radio" name="{{ form.listing_type.name }}" id="listing_type_{{ value }}" value="{{ value }}" {% if form.listing_type.data == value %}checked{% endif %} required>
+                                        <label class="form-check-label" for="listing_type_{{ value }}">
+                                            <span class="fw-bold">{{ label }}</span><br>
+                                            <small class="text-muted">{% if value == 'buy' %}The item is available for purchase.{% else %}The item is available for temporary borrowing.{% endif %}</small>
+                                        </label>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        {% for error in form.listing_type.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
                     </div>
 
                     <div class="col-12">
@@ -103,12 +115,12 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold" for="price">Selling Price (₹)</label>
+                        <label class="form-label small fw-semibold" for="price">Price (₹)</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light fw-bold">₹</span>
                             {{ form.price(class="form-control form-control-lg fw-bold" + (" is-invalid" if form.price.errors else ""), placeholder="e.g. 500", id="price") }}
                         </div>
-                        <small class="text-muted">Required for Sell Only and Sell and Borrow listings; leave blank for Borrow Only.</small>
+                        <small class="text-muted">Required for Buy listings; optional for Borrow listings.</small>
                         {% for error in form.price.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
                     </div>
                 </div>

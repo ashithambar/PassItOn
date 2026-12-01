@@ -18,10 +18,6 @@ class User(UserMixin, db.Model):
     college = db.Column(db.String(150), nullable=False)
     profile_pic = db.Column(db.String(255), default='default_avatar.png')
     
-    # UPI Details
-    upi_id = db.Column(db.String(100), nullable=True)
-    upi_qr_image = db.Column(db.String(255), nullable=True)
-    
     role = db.Column(db.String(20), default='student')  # 'student' or 'admin'
     is_blocked = db.Column(db.Boolean, default=False)
     reset_token = db.Column(db.String(100), nullable=True)
@@ -100,8 +96,8 @@ class Listing(db.Model):
     contact_info = db.Column(db.String(120), nullable=True)
     extra_details = db.Column(db.Text, nullable=True)
     
-    # Listing type: 'sell_only', 'borrow_only', 'sell_and_borrow'
-    listing_type = db.Column(db.String(20), nullable=False, default='sell_only', server_default='sell_only', index=True)
+    # Listing type: 'buy' or 'borrow'
+    listing_type = db.Column(db.String(20), nullable=False, default='buy', server_default='buy', index=True)
     # Status: 'available', 'reserved', 'borrowed', 'sold', 'deleted'
     status = db.Column(db.String(20), default='available', index=True)
     views_count = db.Column(db.Integer, default=0)
@@ -139,11 +135,11 @@ class Listing(db.Model):
 
     @property
     def is_sellable(self):
-        return self.listing_type in {'sell_only', 'sell_and_borrow'}
+        return self.listing_type == 'buy'
 
     @property
     def is_borrowable(self):
-        return self.listing_type in {'borrow_only', 'sell_and_borrow'}
+        return self.listing_type == 'borrow'
 
     def __repr__(self):
         return f"<Listing {self.title} - ₹{self.price}>"
@@ -185,10 +181,8 @@ class Order(db.Model):
     buyer_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     seller_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     
-    payment_method = db.Column(db.String(20), nullable=False)  # 'upi', 'cash'
-    # Flow statuses:
-    # 'request_sent' -> 'accepted' -> 'payment_pending' -> 'payment_completed' -> 'payment_confirmed' -> 'handover_pending' -> 'completed'
-    # also: 'rejected', 'cancelled'
+    payment_method = db.Column(db.String(20), nullable=False)
+    # 'request_sent' -> 'handover_pending' -> 'completed'; also 'rejected' and 'cancelled'
     status = db.Column(db.String(30), default='request_sent', index=True)
     notes = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)

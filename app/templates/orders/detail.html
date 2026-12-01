@@ -13,7 +13,6 @@
                     {% if order.status == 'completed' %}bg-success
                     {% elif order.status in ['rejected', 'cancelled'] %}bg-danger
                     {% elif order.status == 'handover_pending' %}bg-primary
-                    {% elif order.status == 'payment_completed' %}bg-info text-dark
                     {% else %}bg-warning text-dark{% endif %} px-2 py-1">
                     {{ order.status|replace('_', ' ')|capitalize }}
                 </span>
@@ -44,21 +43,21 @@
         <div class="timeline-wrapper">
             <div class="timeline-steps">
                 <!-- 1. Request Sent -->
-                <div class="timeline-step {% if order.status in ['request_sent', 'accepted', 'payment_pending', 'payment_completed', 'payment_confirmed', 'handover_pending', 'completed'] %}completed{% endif %}">
+                <div class="timeline-step {% if order.status in ['request_sent', 'handover_pending', 'completed'] %}completed{% endif %}">
                     <div class="timeline-icon"><i class="bi bi-send-check"></i></div>
                     <div class="timeline-title">Request Sent</div>
                 </div>
 
                 <!-- 2. Accepted -->
-                <div class="timeline-step {% if order.status in ['accepted', 'payment_pending', 'payment_completed', 'payment_confirmed', 'handover_pending', 'completed'] %}completed{% elif order.status == 'request_sent' %}active{% endif %}">
+                <div class="timeline-step {% if order.status in ['handover_pending', 'completed'] %}completed{% elif order.status == 'request_sent' %}active{% endif %}">
                     <div class="timeline-icon"><i class="bi bi-check2-circle"></i></div>
                     <div class="timeline-title">Seller Accepted</div>
                 </div>
 
-                <!-- 3. Payment -->
-                <div class="timeline-step {% if order.status in ['payment_confirmed', 'handover_pending', 'completed'] %}completed{% elif order.status in ['payment_pending', 'payment_completed'] %}active{% endif %}">
+                <!-- 3. Cash on Delivery -->
+                <div class="timeline-step {% if order.status not in ['rejected', 'cancelled'] %}completed{% endif %}">
                     <div class="timeline-icon"><i class="bi bi-credit-card"></i></div>
-                    <div class="timeline-title">{% if order.payment_method == 'upi' %}UPI Payment{% else %}Cash Choice{% endif %}</div>
+                    <div class="timeline-title">Cash on Delivery</div>
                 </div>
 
                 <!-- 4. QR Handover -->
@@ -142,7 +141,7 @@
             </div>
 
             <!-- Cancel Button for Buyer if pending -->
-            {% if current_user.id == order.buyer_id and order.status in ['request_sent', 'accepted', 'payment_pending'] %}
+            {% if current_user.id == order.buyer_id and order.status == 'request_sent' %}
                 <div class="mt-4">
                     <form method="POST" action="{{ url_for('orders.cancel_order', order_id=order.id) }}" onsubmit="return confirm('Cancel this purchase request?');">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -164,7 +163,7 @@
                     </div>
                     <h5 class="fw-bold">Incoming Purchase Request</h5>
                     <p class="text-muted small mb-4">
-                        {{ order.buyer.name }} wants to buy your item for <strong>₹{{ "{:,.0f}".format(order.listing.price) }}</strong> via {{ order.payment_method|upper }}.
+                        {{ order.buyer.name }} wants to buy your item for <strong>₹{{ "{:,.0f}".format(order.listing.price) }}</strong> using Cash on Delivery.
                     </p>
 
                     <div class="d-flex gap-2">
@@ -185,78 +184,10 @@
                 </div>
             {% endif %}
 
-            <!-- 2. Demo UPI Payment Block (Feature 9) -->
-            {% if order.payment_method == 'upi' and order.status in ['payment_pending', 'payment_completed', 'payment_confirmed'] %}
-                <div class="card card-campus border-0 shadow-sm p-4 mb-4">
-                    <!-- Demo Banner required by Feature 9 -->
-                    <div class="alert alert-warning py-2 px-3 small d-flex align-items-center gap-2 mb-3">
-                        <i class="bi bi-info-circle-fill text-warning fs-5"></i>
-                        <span><strong>Demo/prototype payment flow</strong> — actual bank transactions are not verified.</span>
-                    </div>
-
-                    <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
-                        <i class="bi bi-qr-code text-teal"></i> UPI / GPay Scan & Pay
-                    </h5>
-
-                    <!-- QR Display -->
-                    <div class="qr-card p-3 mb-3 bg-light text-center">
-                        {% if order.seller.upi_qr_image %}
-                            <img src="{{ url_for('static', filename=order.seller.upi_qr_image) }}" alt="Seller UPI QR" class="img-fluid" style="max-height: 200px;">
-                        {% elif dynamic_upi_qr %}
-                            <img src="{{ url_for('static', filename=dynamic_upi_qr) }}" alt="Dynamic UPI QR" class="img-fluid" style="max-height: 200px;">
-                        {% else %}
-                            <div class="p-4 text-center">
-                                <i class="bi bi-qr-code fs-1 text-muted"></i>
-                                <div class="small text-muted mt-2">Pay to UPI ID: <strong>{{ order.seller.upi_id or 'seller@upi' }}</strong></div>
-                            </div>
-                        {% endif %}
-
-                        <div class="mt-2">
-                            <span class="badge bg-dark fs-6 px-3 py-1">Pay ₹{{ "{:,.0f}".format(order.payment.amount if order.payment else order.listing.price) }}</span>
-                            <div class="small text-muted mt-1">UPI ID: <strong>{{ order.seller.upi_id or 'seller@upi' }}</strong> ({{ order.seller.name }})</div>
-                        </div>
-                    </div>
-
-                    <!-- Buyer Form: Submit Reference ID -->
-                    {% if current_user.id == order.buyer_id and order.status == 'payment_pending' %}
-                        <form method="POST" action="{{ url_for('orders.submit_payment', order_id=order.id) }}" enctype="multipart/form-data">
-                            {{ payment_form.hidden_tag() }}
-                            <div class="mb-3">
-                                <label class="form-label small fw-semibold">Enter UPI Transaction / UTR Reference ID *</label>
-                                {{ payment_form.transaction_reference(class="form-control font-monospace", placeholder="e.g. 12984533019 or UPI/98342177421") }}
-                            </div>
-                            <button type="submit" class="btn btn-campus w-100 fw-bold py-2">
-                                <i class="bi bi-check2-circle me-1"></i> I Have Completed Payment
-                            </button>
-                        </form>
-                    {% elif order.status == 'payment_completed' %}
-                        <!-- Buyer Waiting / Seller Reviewing State -->
-                        <div class="p-3 bg-light rounded-3 border mb-3">
-                            <div class="fw-bold small text-dark mb-1">Submitted Reference ID:</div>
-                            <div class="font-monospace text-primary fw-semibold">{{ order.payment.transaction_reference }}</div>
-                            <small class="text-muted">Awaiting confirmation from seller.</small>
-                        </div>
-
-                        <!-- Seller Actions for Confirming Payment -->
-                        {% if current_user.id == order.seller_id %}
-                            <div class="d-flex gap-2">
-                                <form method="POST" action="{{ url_for('orders.confirm_payment', order_id=order.id) }}" class="flex-grow-1">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-success w-100 fw-bold">
-                                        <i class="bi bi-check-lg me-1"></i> Confirm Payment Received
-                                    </button>
-                                </form>
-                                <form method="POST" action="{{ url_for('orders.reject_payment', order_id=order.id) }}">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-outline-danger">
-                                        Payment Not Received
-                                    </button>
-                                </form>
-                            </div>
-                        {% endif %}
-                    {% endif %}
-                </div>
-            {% endif %}
+            <div class="card card-campus border-0 shadow-sm p-4 mb-4">
+                <h5 class="fw-bold mb-2">Payment Method: Cash on Delivery</h5>
+                <p class="text-muted small mb-0">Pay the seller in cash at the campus handover.</p>
+            </div>
 
             <!-- 3. QR Handover Block (Feature 10) -->
             {% if order.status in ['handover_pending', 'completed'] and order.handover %}

@@ -82,7 +82,7 @@ def api_stats():
     order_status_counts = {
         'Completed': Order.query.filter_by(status='completed').count(),
         'Handover Pending': Order.query.filter_by(status='handover_pending').count(),
-        'Payment In Progress': Order.query.filter(Order.status.in_(['payment_pending', 'payment_completed'])).count(),
+        'Orders In Progress': Order.query.filter(Order.status.in_(['request_sent', 'handover_pending'])).count(),
         'Request Sent': Order.query.filter_by(status='request_sent').count(),
         'Cancelled/Rejected': Order.query.filter(Order.status.in_(['cancelled', 'rejected'])).count()
     }

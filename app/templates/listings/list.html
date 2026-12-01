@@ -167,18 +167,16 @@
                                 </h6>
 
                                 <div class="d-flex flex-wrap gap-2 mb-2">
-                                    {% if item.listing_type == 'sell_only' %}
+                                    {% if item.listing_type == 'buy' %}
                                         <span class="badge badge-mode-sale">For Sale</span>
-                                    {% elif item.listing_type == 'borrow_only' %}
-                                        <span class="badge badge-mode-borrow">For Borrowing</span>
                                     {% else %}
-                                        <span class="badge badge-mode-both">For Sale & Borrowing</span>
+                                        <span class="badge badge-mode-borrow">For Borrowing</span>
                                     {% endif %}
                                 </div>
-                                {% if item.is_sellable %}
+                                {% if item.is_sellable or item.price > 0 %}
                                     <div class="d-flex align-items-baseline gap-2 mb-2">
                                         <span class="fs-5 fw-bold text-primary">₹{{ "{:,.0f}".format(item.price) }}</span>
-                                        {% if item.original_price and item.original_price > item.price %}
+                                        {% if item.is_sellable and item.original_price and item.original_price > item.price %}
                                             <span class="text-muted text-decoration-line-through small">₹{{ "{:,.0f}".format(item.original_price) }}</span>
                                             <span class="badge bg-danger-subtle text-danger small">-{{ item.discount_percent }}%</span>
                                         {% endif %}

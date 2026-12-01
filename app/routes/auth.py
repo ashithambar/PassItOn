@@ -159,19 +159,12 @@ def edit_profile():
         current_user.department = form.department.data
         current_user.year_semester = form.year_semester.data
         current_user.college = form.college.data.strip()
-        current_user.upi_id = form.upi_id.data.strip() if form.upi_id.data else None
         
         # Profile Picture Upload
         if form.profile_pic.data:
             avatar_path = save_uploaded_file(form.profile_pic.data, folder_name='avatars')
             if avatar_path:
                 current_user.profile_pic = avatar_path
-                
-        # UPI QR Upload
-        if form.upi_qr.data:
-            qr_path = save_uploaded_file(form.upi_qr.data, folder_name='upi_qrs')
-            if qr_path:
-                current_user.upi_qr_image = qr_path
                 
         db.session.commit()
         flash("Your profile information has been updated successfully!", "success")
