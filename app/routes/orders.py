@@ -2,6 +2,7 @@ import secrets
 from datetime import datetime
 from flask import Blueprint, render_template, redirect, url_for, flash, abort
 from flask_login import login_required, current_user
+from sqlalchemy.exc import IntegrityError
 from app.models import db, Order, HandoverRecord, Listing, Review, Wishlist, BorrowRequest
 from app.forms import OrderRequestForm, HandoverVerifyForm, ReviewForm
 from app.utils import generate_handover_qr, create_notification
@@ -229,9 +230,9 @@ def verify_handover(order_id):
     
     if form.validate_on_submit():
         input_token = form.token.data.strip()
-        handover = order.handover
+        handover = HandoverRecord.query.filter_by(order_id=order.id).first()
         
-        if not handover:
+        if not handover or handover.order_id != order.id:
             flash("No handover record found for this order.", "danger")
             return redirect(url_for('orders.detail', order_id=order.id))
             
@@ -239,7 +240,7 @@ def verify_handover(order_id):
             flash("This handover code has already been verified.", "warning")
             return redirect(url_for('orders.detail', order_id=order.id))
             
-        if handover.token == input_token:
+        if secrets.compare_digest(handover.token, input_token):
             # Mark handover completed
             handover.is_used = True
             handover.verified_at = datetime.utcnow()
@@ -283,12 +284,19 @@ def verify_handover(order_id):
 @login_required
 def review(order_id):
     order = db.session.get(Order, order_id)
-    if not order or order.status != 'completed':
+    if not order:
+        abort(404)
+
+    if current_user.id != order.buyer_id:
+        abort(403)
+
+    if (
+        order.status != 'completed'
+        or not order.handover
+        or not order.handover.is_used
+    ):
         flash("Reviews can only be submitted after the order is completed.", "warning")
         return redirect(url_for('dashboard.my_purchases'))
-        
-    if current_user.id not in (order.buyer_id, order.seller_id):
-        abort(403)
         
     # Check if already reviewed
     existing = Review.query.filter_by(order_id=order.id, reviewer_id=current_user.id).first()
@@ -297,9 +305,7 @@ def review(order_id):
         return redirect(url_for('orders.detail', order_id=order.id))
         
     form = ReviewForm()
-    is_buyer = (current_user.id == order.buyer_id)
-    reviewee = order.seller if is_buyer else order.buyer
-    role = 'buyer_to_seller' if is_buyer else 'seller_to_buyer'
+    reviewee = order.seller
     
     if form.validate_on_submit():
         review_entry = Review(
@@ -308,10 +314,17 @@ def review(order_id):
             reviewee_id=reviewee.id,
             rating=int(form.rating.data),
             comment=form.comment.data.strip(),
-            role=role
+            role='buyer_to_seller'
         )
         db.session.add(review_entry)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            if Review.query.filter_by(order_id=order.id, reviewer_id=current_user.id).first():
+                flash("You have already submitted a review for this transaction.", "info")
+                return redirect(url_for('orders.detail', order_id=order.id))
+            raise
         
         create_notification(
             user_id=reviewee.id,
@@ -324,4 +337,4 @@ def review(order_id):
         flash("Thank you for your rating and feedback!", "success")
         return redirect(url_for('orders.detail', order_id=order.id))
         
-    return render_template('orders/review.html', form=form, order=order, reviewee=reviewee, is_buyer=is_buyer)
+    return render_template('orders/review.html', form=form, order=order, reviewee=reviewee, is_buyer=True)

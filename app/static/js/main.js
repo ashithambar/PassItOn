@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (icon) {
                             icon.classList.remove('bi-heart');
                             icon.classList.add('bi-heart-fill');
-                            icon.style.color = '#1d3557';
+                            icon.style.color = '#35858E';
                         }
                     } else {
                         btn.classList.remove('active');

@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.forms import BorrowRequestForm
 from app.models import BorrowRequest, Category, Listing, Order, db
+from app.utils import create_notification
 
 borrow_bp = Blueprint('borrow', __name__)
 
@@ -98,6 +99,13 @@ def request_item(listing_id):
             flash("Another borrowing request was just submitted for this item.", "warning")
             return redirect(url_for('listings.detail', listing_id=listing.id))
 
+        create_notification(
+            user_id=borrow_request.owner_id,
+            title="New Borrow Request",
+            message=f"{current_user.name} requested to borrow '{listing.title}'.",
+            link=url_for('borrow.detail', borrow_request_id=borrow_request.id),
+            notification_type='borrow_request'
+        )
         flash("Your borrowing request was sent to the owner.", "success")
         return redirect(url_for('borrow.my_borrowings'))
 
@@ -145,6 +153,13 @@ def accept(borrow_request_id):
 
     borrow_request.status = 'approved'
     db.session.commit()
+    create_notification(
+        user_id=borrow_request.borrower_id,
+        title="Borrow Request Approved",
+        message=f"{current_user.name} approved your request to borrow '{borrow_request.listing.title}'.",
+        link=url_for('borrow.detail', borrow_request_id=borrow_request.id),
+        notification_type='borrow_approved'
+    )
     flash("Borrowing request approved. Mark the item borrowed when it is handed over.", "success")
     return redirect(url_for('borrow.detail', borrow_request_id=borrow_request.id))
 
@@ -164,6 +179,13 @@ def reject(borrow_request_id):
     if borrow_request.listing.status == 'reserved':
         borrow_request.listing.status = 'available'
     db.session.commit()
+    create_notification(
+        user_id=borrow_request.borrower_id,
+        title="Borrow Request Declined",
+        message=f"{current_user.name} declined your request to borrow '{borrow_request.listing.title}'.",
+        link=url_for('borrow.detail', borrow_request_id=borrow_request.id),
+        notification_type='borrow_rejected'
+    )
     flash("Borrowing request rejected. The item is available again.", "info")
     return redirect(url_for('borrow.detail', borrow_request_id=borrow_request.id))
 
@@ -181,6 +203,13 @@ def mark_borrowed(borrow_request_id):
     borrow_request.status = 'borrowed'
     borrow_request.listing.status = 'borrowed'
     db.session.commit()
+    create_notification(
+        user_id=borrow_request.borrower_id,
+        title="Borrowing Started",
+        message=f"{current_user.name} confirmed handover of '{borrow_request.listing.title}'.",
+        link=url_for('borrow.detail', borrow_request_id=borrow_request.id),
+        notification_type='borrowed'
+    )
     flash("The item is now marked as borrowed.", "success")
     return redirect(url_for('borrow.detail', borrow_request_id=borrow_request.id))
 
@@ -198,6 +227,13 @@ def request_return(borrow_request_id):
     borrow_request.status = 'return_requested'
     borrow_request.return_requested_at = datetime.utcnow()
     db.session.commit()
+    create_notification(
+        user_id=borrow_request.owner_id,
+        title="Return Requested",
+        message=f"{current_user.name} requested to return '{borrow_request.listing.title}'.",
+        link=url_for('borrow.detail', borrow_request_id=borrow_request.id),
+        notification_type='borrow_return_requested'
+    )
     flash("Return confirmation requested from the owner.", "success")
     return redirect(url_for('borrow.detail', borrow_request_id=borrow_request.id))
 
@@ -218,5 +254,12 @@ def confirm_return(borrow_request_id):
     borrow_request.active_listing_id = None
     borrow_request.listing.status = 'available'
     db.session.commit()
+    create_notification(
+        user_id=borrow_request.borrower_id,
+        title="Item Return Confirmed",
+        message=f"{current_user.name} confirmed the return of '{borrow_request.listing.title}'.",
+        link=url_for('borrow.detail', borrow_request_id=borrow_request.id),
+        notification_type='borrow_returned'
+    )
     flash("Return confirmed. The listing is available again.", "success")
     return redirect(url_for('borrow.detail', borrow_request_id=borrow_request.id))

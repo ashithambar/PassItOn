@@ -232,14 +232,16 @@
                             <p class="small text-muted mb-2">Item handover was securely verified via QR code and this item has been marked as Sold.</p>
                             
                             <!-- Rating Action -->
-                            {% if not existing_review %}
-                                <a href="{{ url_for('orders.review', order_id=order.id) }}" class="btn btn-success btn-sm px-3 mt-1 fw-bold">
-                                    <i class="bi bi-star-fill me-1"></i> Rate & Review {{ order.seller.name if current_user.id == order.buyer_id else order.buyer.name }}
-                                </a>
-                            {% else %}
-                                <span class="badge bg-light text-dark border small mt-2">
-                                    <i class="bi bi-star-fill text-warning me-1"></i> You rated this transaction {{ existing_review.rating }}/5 stars
-                                </span>
+                            {% if current_user.id == order.buyer_id %}
+                                {% if not existing_review and order.handover.is_used %}
+                                    <a href="{{ url_for('orders.review', order_id=order.id) }}" class="btn btn-success btn-sm px-3 mt-1 fw-bold">
+                                        <i class="bi bi-star-fill me-1"></i> Rate & Review {{ order.seller.name }}
+                                    </a>
+                                {% elif existing_review %}
+                                    <span class="badge bg-light text-dark border small mt-2">
+                                        <i class="bi bi-star-fill text-warning me-1"></i> You rated this transaction {{ existing_review.rating }}/5 stars
+                                    </span>
+                                {% endif %}
                             {% endif %}
                         </div>
                     {% endif %}

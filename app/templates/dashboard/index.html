@@ -150,6 +150,31 @@
             </div>
         </div>
 
+        <div class="col-12">
+            <div class="card card-campus border-0 shadow-sm p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                    <h5 class="fw-bold mb-0"><i class="bi bi-arrow-down-left-circle text-primary me-2"></i> Incoming Borrow Requests</h5>
+                    <a href="{{ url_for('borrow.owner_requests') }}" class="small text-decoration-none">View All</a>
+                </div>
+                {% if borrow_requests_received %}
+                    <div class="list-group list-group-flush">
+                        {% for borrow in borrow_requests_received %}
+                            <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center gap-2">
+                                <div>
+                                    <div class="fw-semibold small">{{ borrow.listing.title }}</div>
+                                    <div class="small text-muted">From {{ borrow.borrower.name }} · {{ borrow.start_date.strftime('%d %b') }}–{{ borrow.expected_return_date.strftime('%d %b %Y') }}</div>
+                                    <span class="badge bg-primary-subtle text-dark">{{ borrow.display_status|replace('_', ' ')|capitalize }}</span>
+                                </div>
+                                <a href="{{ url_for('borrow.detail', borrow_request_id=borrow.id) }}" class="btn btn-sm btn-campus-outline">Manage</a>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-3 text-muted small">No borrow requests received yet.</div>
+                {% endif %}
+            </div>
+        </div>
+
         <!-- Recent Notifications -->
         <div class="col-12">
             <div class="card card-campus border-0 shadow-sm p-4">

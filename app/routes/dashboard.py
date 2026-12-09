@@ -17,6 +17,9 @@ def index():
     pending_borrow_requests = BorrowRequest.query.filter_by(
         owner_id=current_user.id, status='pending'
     ).count()
+    recent_borrow_requests = BorrowRequest.query.filter_by(
+        owner_id=current_user.id
+    ).order_by(BorrowRequest.created_at.desc()).limit(5).all()
     
     recent_notifs = Notification.query.filter_by(user_id=current_user.id).order_by(Notification.created_at.desc()).limit(5).all()
 
@@ -27,6 +30,7 @@ def index():
         my_purchases=my_purchases,
         my_active_borrowings_count=my_active_borrowings,
         pending_borrow_requests_count=pending_borrow_requests,
+        borrow_requests_received=recent_borrow_requests,
         recent_notifs=recent_notifs
     )
 

@@ -6,7 +6,7 @@ from unittest.mock import patch
 from app import create_app
 from app.config import Config
 from app.migrations import upgrade_schema
-from app.models import BorrowRequest, Category, HandoverRecord, Listing, Order, Payment, User, db
+from app.models import BorrowRequest, Category, HandoverRecord, Listing, Notification, Order, Payment, Review, User, db
 from sqlalchemy.orm import configure_mappers
 
 
@@ -273,16 +273,29 @@ class ListingSetupTests(unittest.TestCase):
             self.assertEqual(borrow_request.status, "pending")
             self.assertEqual(borrow_request.active_listing_id, listing_id)
             self.assertEqual(borrow_request.listing.status, "reserved")
+            self.assertTrue(Notification.query.filter_by(
+                user_id=borrow_request.owner_id,
+                notification_type="borrow_request"
+            ).first())
 
         unauthorized = self.client.post(f"/borrow/requests/{request_id}/accept")
         self.assertEqual(unauthorized.status_code, 403)
 
         self.client.get("/auth/logout")
         self.client.post("/auth/login", data={"email": "admin@example.com", "password": "test-password"})
+        dashboard = self.client.get("/dashboard/")
+        owner_requests = self.client.get("/borrow/requests")
+        self.assertIn(b"Incoming Borrow Requests", dashboard.data)
+        self.assertIn(b"Borrowable Meter", dashboard.data)
+        self.assertIn(b"Borrowable Meter", owner_requests.data)
         accepted = self.client.post(f"/borrow/requests/{request_id}/accept", follow_redirects=True)
         self.assertEqual(accepted.status_code, 200)
         with self.app.app_context():
             self.assertEqual(db.session.get(BorrowRequest, request_id).status, "approved")
+            self.assertTrue(Notification.query.filter_by(
+                user_id=buyer_id,
+                notification_type="borrow_approved"
+            ).first())
 
         handed_over = self.client.post(f"/borrow/requests/{request_id}/mark-borrowed", follow_redirects=True)
         self.assertEqual(handed_over.status_code, 200)
@@ -290,6 +303,10 @@ class ListingSetupTests(unittest.TestCase):
             borrow_request = db.session.get(BorrowRequest, request_id)
             self.assertEqual(borrow_request.status, "borrowed")
             self.assertEqual(borrow_request.listing.status, "borrowed")
+            self.assertTrue(Notification.query.filter_by(
+                user_id=buyer_id,
+                notification_type="borrowed"
+            ).first())
 
         self.client.get("/auth/logout")
         self.client.post(
@@ -306,6 +323,11 @@ class ListingSetupTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(return_requested.status_code, 200)
+        with self.app.app_context():
+            self.assertTrue(Notification.query.filter_by(
+                user_id=borrow_request.owner_id,
+                notification_type="borrow_return_requested"
+            ).first())
         self.client.get("/auth/logout")
         self.client.post("/auth/login", data={"email": "admin@example.com", "password": "test-password"})
         returned = self.client.post(
@@ -319,6 +341,10 @@ class ListingSetupTests(unittest.TestCase):
             self.assertIsNone(borrow_request.active_listing_id)
             self.assertEqual(borrow_request.listing.status, "available")
             self.assertNotEqual(borrow_request.listing.status, "sold")
+            self.assertTrue(Notification.query.filter_by(
+                user_id=buyer_id,
+                notification_type="borrow_returned"
+            ).first())
 
         with self.app.app_context():
             rejected_listing = Listing(
@@ -355,6 +381,10 @@ class ListingSetupTests(unittest.TestCase):
             self.assertEqual(rejected_request.status, "rejected")
             self.assertIsNone(rejected_request.active_listing_id)
             self.assertEqual(rejected_request.listing.status, "available")
+            self.assertTrue(Notification.query.filter_by(
+                user_id=buyer_id,
+                notification_type="borrow_rejected"
+            ).first())
 
     def test_empty_store_and_missing_category_state(self):
         home = self.client.get("/")
@@ -699,6 +729,135 @@ class ListingSetupTests(unittest.TestCase):
         with self.app.app_context():
             self.assertIsNone(db.session.get(Category, category_id))
 
+    def test_admin_navigation_keeps_management_pages_in_panel(self):
+        with self.app.app_context():
+            category = Category(name="Admin Nav", slug="admin-nav", icon="bi-tag")
+            db.session.add(category)
+            db.session.commit()
+            category_id = category.id
+
+        pages = (
+            "/admin/",
+            "/admin/users",
+            "/admin/listings",
+            "/admin/transactions",
+            "/admin/categories",
+            f"/admin/categories/{category_id}/edit",
+            "/admin/reports",
+        )
+        for path in pages:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b"Admin Console", response.data)
+                for href in (
+                    b'href="/admin/"',
+                    b'href="/admin/users"',
+                    b'href="/admin/listings"',
+                    b'href="/admin/transactions"',
+                    b'href="/admin/categories"',
+                    b'href="/admin/reports"',
+                ):
+                    self.assertIn(href, response.data)
+
+    def test_only_buyer_can_review_verified_handover_once(self):
+        with self.app.app_context():
+            category = Category(name="Review Items", slug="review-items", icon="bi-tag")
+            buyer = self.create_buyer()
+            db.session.add(category)
+            db.session.flush()
+            seller = User.query.filter_by(email="admin@example.com").one()
+            listing = Listing(
+                seller_id=seller.id,
+                category_id=category.id,
+                title="Reviewed Item",
+                description="Item for buyer-only review testing.",
+                condition="Good",
+                price=100,
+                location="Campus",
+                listing_type="buy",
+                status="sold",
+            )
+            order = Order(
+                order_number="ORD-REVIEW-TEST",
+                listing=listing,
+                buyer=buyer,
+                seller_id=seller.id,
+                payment_method="cash",
+                status="completed",
+            )
+            order.handover = HandoverRecord(
+                token="verified-review-token",
+                qr_image_path="handover_qrs/review.png",
+                is_used=True,
+            )
+            db.session.add(order)
+            db.session.commit()
+            order_id = order.id
+            buyer_id = buyer.id
+            seller_id = seller.id
+
+        seller_response = self.client.post(
+            f"/orders/{order_id}/review",
+            data={"rating": "5", "comment": "Seller must not rate."},
+        )
+        self.assertEqual(seller_response.status_code, 403)
+
+        self.client.get("/auth/logout")
+        self.client.post(
+            "/auth/login",
+            data={"email": "buyer@example.com", "password": "buyer-password"},
+        )
+        review_page = self.client.get(f"/orders/{order_id}/review")
+        self.assertEqual(review_page.status_code, 200)
+        submitted = self.client.post(
+            f"/orders/{order_id}/review",
+            data={"rating": "4", "comment": "Verified handover and item as described."},
+            follow_redirects=True,
+        )
+        self.assertEqual(submitted.status_code, 200)
+        self.assertIn(b"Thank you for your rating", submitted.data)
+
+        duplicate = self.client.post(
+            f"/orders/{order_id}/review",
+            data={"rating": "1", "comment": "Duplicate review attempt."},
+            follow_redirects=True,
+        )
+        self.assertEqual(duplicate.status_code, 200)
+        with self.app.app_context():
+            review = Review.query.filter_by(order_id=order_id, reviewer_id=buyer_id).one()
+            self.assertEqual(review.reviewee_id, seller_id)
+            self.assertEqual(review.role, "buyer_to_seller")
+            self.assertEqual(review.rating, 4)
+            self.assertEqual(Review.query.filter_by(order_id=order_id).count(), 1)
+
+        with self.app.app_context():
+            unverified_order = Order(
+                order_number="ORD-REVIEW-UNVERIFIED",
+                listing=Listing(
+                    seller_id=seller_id,
+                    category_id=Category.query.filter_by(slug="review-items").one().id,
+                    title="Unverified Item",
+                    description="No completed QR handover.",
+                    condition="Good",
+                    price=50,
+                    location="Campus",
+                    listing_type="buy",
+                    status="reserved",
+                ),
+                buyer_id=buyer_id,
+                seller_id=seller_id,
+                payment_method="cash",
+                status="completed",
+            )
+            db.session.add(unverified_order)
+            db.session.commit()
+            unverified_id = unverified_order.id
+
+        blocked = self.client.get(f"/orders/{unverified_id}/review", follow_redirects=True)
+        self.assertEqual(blocked.status_code, 200)
+        self.assertIn(b"Reviews can only be submitted after the order is completed", blocked.data)
+
     def test_available_listing_count_tracks_category_and_status_changes(self):
         with self.app.app_context():
             calculators = Category(name="Calculators", slug="calculators", icon="bi-calculator")
@@ -828,6 +987,17 @@ class ListingSetupTests(unittest.TestCase):
             db.session.add(order)
             db.session.commit()
             order_id = order.id
+
+        rejected_code = self.client.post(
+            f"/orders/{order_id}/verify-handover",
+            data={"token": "wrong-code"},
+            follow_redirects=True,
+        )
+        self.assertIn(b"Invalid security code", rejected_code.data)
+        with self.app.app_context():
+            order = db.session.get(Order, order_id)
+            self.assertEqual(order.status, "handover_pending")
+            self.assertFalse(order.handover.is_used)
 
         completed = self.client.post(
             f"/orders/{order_id}/verify-handover",

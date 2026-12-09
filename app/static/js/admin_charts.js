@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (!categoryCanvas && !ordersCanvas) return;
 
-    Chart.defaults.color = '#1d3557';
+    Chart.defaults.color = '#35858E';
 
     fetch('/admin/api/stats')
         .then(res => res.json())
@@ -21,12 +21,12 @@ document.addEventListener('DOMContentLoaded', function () {
                         datasets: [{
                             data: data.categories.counts,
                             backgroundColor: [
-                                '#457b9d', '#a8dadc', '#fbf5ec', '#ffffff',
-                                '#457b9d', '#a8dadc', '#fbf5ec', '#ffffff',
-                                '#457b9d', '#a8dadc', '#fbf5ec'
+                                '#35858E', '#B1BCA0', '#FFFFFF', '#FFFFFF',
+                                '#35858E', '#B1BCA0', '#FFFFFF', '#FFFFFF',
+                                '#35858E', '#B1BCA0', '#FFFFFF'
                             ],
                             borderWidth: 2,
-                            borderColor: '#457b9d'
+                            borderColor: '#35858E'
                         }]
                     },
                     options: {
@@ -51,7 +51,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         datasets: [{
                             label: 'Orders Count',
                             data: data.orders.counts,
-                            backgroundColor: '#a8dadc',
+                            backgroundColor: '#B1BCA0',
                             borderRadius: 6
                         }]
                     },
@@ -79,9 +79,9 @@ document.addEventListener('DOMContentLoaded', function () {
                         labels: data.conditions.labels,
                         datasets: [{
                             data: data.conditions.counts,
-                            backgroundColor: ['#457b9d', '#a8dadc', '#fbf5ec', '#ffffff'],
+                            backgroundColor: ['#35858E', '#B1BCA0', '#FFFFFF', '#FFFFFF'],
                             borderWidth: 2,
-                            borderColor: '#457b9d'
+                            borderColor: '#35858E'
                         }]
                     },
                     options: {

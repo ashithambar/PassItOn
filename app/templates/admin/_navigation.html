@@ -1,0 +1,34 @@
+<div class="card card-campus admin-dashboard-header p-3 mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-danger px-3 py-2 fs-6"><i class="bi bi-shield-lock-fill me-1"></i> Admin Console</span>
+            <div>
+                <h5 class="fw-bold mb-0">PassItOn Campus Administration</h5>
+                <small class="text-muted">Apex Institute of Technology Community Oversight</small>
+            </div>
+        </div>
+        <nav class="d-flex flex-wrap gap-2" aria-label="Admin navigation">
+            <a href="{{ url_for('admin.index') }}" class="btn btn-sm {% if request.endpoint == 'admin.index' %}btn-campus fw-semibold{% else %}btn-campus-outline{% endif %}">
+                <i class="bi bi-speedometer2 me-1"></i> Overview
+            </a>
+            <a href="{{ url_for('admin.users') }}" class="btn btn-sm {% if request.endpoint == 'admin.users' %}btn-campus fw-semibold{% else %}btn-campus-outline{% endif %}">
+                <i class="bi bi-people-fill me-1"></i> Users
+            </a>
+            <a href="{{ url_for('admin.listings') }}" class="btn btn-sm {% if request.endpoint == 'admin.listings' %}btn-campus fw-semibold{% else %}btn-campus-outline{% endif %}">
+                <i class="bi bi-tag-fill me-1"></i> Listings
+            </a>
+            <a href="{{ url_for('admin.transactions') }}" class="btn btn-sm {% if request.endpoint == 'admin.transactions' %}btn-campus fw-semibold{% else %}btn-campus-outline{% endif %}">
+                <i class="bi bi-receipt me-1"></i> Transactions
+            </a>
+            <a href="{{ url_for('admin.categories') }}" class="btn btn-sm {% if request.endpoint in ['admin.categories', 'admin.edit_category'] %}btn-campus fw-semibold{% else %}btn-campus-outline{% endif %}">
+                <i class="bi bi-grid-fill me-1"></i> Categories
+            </a>
+            <a href="{{ url_for('admin.reports') }}" class="btn btn-sm {% if request.endpoint in ['admin.reports', 'admin.resolve_report'] %}btn-campus fw-semibold{% else %}btn-campus-outline{% endif %}">
+                <i class="bi bi-flag-fill me-1"></i> Reports
+                {% if pending_reports|default(0) > 0 %}
+                    <span class="badge rounded-pill bg-danger ms-1">{{ pending_reports }}</span>
+                {% endif %}
+            </a>
+        </nav>
+    </div>
+</div>
