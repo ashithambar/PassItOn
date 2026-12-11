@@ -7,7 +7,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (!categoryCanvas && !ordersCanvas) return;
 
-    Chart.defaults.color = '#35858E';
+    const campusPalette = ['#176B63', '#8DA7A0', '#D6A84F', '#6C8793', '#C68770'];
+    Chart.defaults.color = '#253330';
 
     fetch('/admin/api/stats')
         .then(res => res.json())
@@ -20,13 +21,9 @@ document.addEventListener('DOMContentLoaded', function () {
                         labels: data.categories.labels,
                         datasets: [{
                             data: data.categories.counts,
-                            backgroundColor: [
-                                '#35858E', '#B1BCA0', '#FFFFFF', '#FFFFFF',
-                                '#35858E', '#B1BCA0', '#FFFFFF', '#FFFFFF',
-                                '#35858E', '#B1BCA0', '#FFFFFF'
-                            ],
+                            backgroundColor: data.categories.labels.map((_, index) => campusPalette[index % campusPalette.length]),
                             borderWidth: 2,
-                            borderColor: '#35858E'
+                            borderColor: '#F7F9F8'
                         }]
                     },
                     options: {
@@ -51,7 +48,13 @@ document.addEventListener('DOMContentLoaded', function () {
                         datasets: [{
                             label: 'Orders Count',
                             data: data.orders.counts,
-                            backgroundColor: '#B1BCA0',
+                            backgroundColor: data.orders.labels.map(label => {
+                                const status = label.toLowerCase();
+                                if (status.includes('complete')) return '#198754';
+                                if (status.includes('cancel') || status.includes('reject')) return '#DC3545';
+                                if (status.includes('pending') || status.includes('request sent')) return '#FFC107';
+                                return '#0D6EFD';
+                            }),
                             borderRadius: 6
                         }]
                     },
@@ -79,9 +82,9 @@ document.addEventListener('DOMContentLoaded', function () {
                         labels: data.conditions.labels,
                         datasets: [{
                             data: data.conditions.counts,
-                            backgroundColor: ['#35858E', '#B1BCA0', '#FFFFFF', '#FFFFFF'],
+                            backgroundColor: data.conditions.labels.map((_, index) => campusPalette[index % campusPalette.length]),
                             borderWidth: 2,
-                            borderColor: '#35858E'
+                            borderColor: '#F7F9F8'
                         }]
                     },
                     options: {

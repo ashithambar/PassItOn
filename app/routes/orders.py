@@ -273,7 +273,7 @@ def verify_handover(order_id):
             )
             
             flash("Handover Verified Successfully! The item has been marked as Sold.", "success")
-            return redirect(url_for('orders.review', order_id=order.id))
+            return redirect(url_for('orders.detail', order_id=order.id))
         else:
             flash("Invalid security code. Please ensure the buyer shows their current order QR code.", "danger")
             

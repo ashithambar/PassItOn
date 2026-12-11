@@ -29,16 +29,18 @@ def upgrade_schema():
     if 'orders' not in table_names:
         return
 
-    from app.models import HandoverRecord, Order, Review
+    from app.models import HandoverRecord, Order
     from app.utils import generate_handover_qr
 
-    review_index = db.Index(
-        'uq_reviews_order_reviewer',
-        Review.order_id,
-        Review.reviewer_id,
-        unique=True
-    )
-    review_index.create(bind=db.engine, checkfirst=True)
+    if 'reviews' in table_names:
+        review_index_names = {
+            index['name'] for index in inspect(db.engine).get_indexes('reviews')
+        }
+        if 'uq_reviews_order_reviewer' not in review_index_names:
+            db.session.execute(text(
+                "CREATE UNIQUE INDEX uq_reviews_order_reviewer "
+                "ON reviews (order_id, reviewer_id)"
+            ))
 
     legacy_active_orders = Order.query.filter(
         Order.payment_method != 'cash',
