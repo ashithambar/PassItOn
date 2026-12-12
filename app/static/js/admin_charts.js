@@ -7,8 +7,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (!categoryCanvas && !ordersCanvas) return;
 
-    const campusPalette = ['#176B63', '#8DA7A0', '#D6A84F', '#6C8793', '#C68770'];
-    Chart.defaults.color = '#253330';
+    const campusPalette = ['#35858E', '#B1BCA0', '#FFFFFF'];
+    Chart.defaults.color = '#35858E';
 
     fetch('/admin/api/stats')
         .then(res => res.json())
@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             data: data.categories.counts,
                             backgroundColor: data.categories.labels.map((_, index) => campusPalette[index % campusPalette.length]),
                             borderWidth: 2,
-                            borderColor: '#F7F9F8'
+                            borderColor: '#FFFFFF'
                         }]
                     },
                     options: {
@@ -50,10 +50,10 @@ document.addEventListener('DOMContentLoaded', function () {
                             data: data.orders.counts,
                             backgroundColor: data.orders.labels.map(label => {
                                 const status = label.toLowerCase();
-                                if (status.includes('complete')) return '#198754';
-                                if (status.includes('cancel') || status.includes('reject')) return '#DC3545';
-                                if (status.includes('pending') || status.includes('request sent')) return '#FFC107';
-                                return '#0D6EFD';
+                                if (status.includes('complete')) return '#35858E';
+                                if (status.includes('cancel') || status.includes('reject')) return '#B1BCA0';
+                                if (status.includes('pending') || status.includes('request sent')) return '#B1BCA0';
+                                return '#35858E';
                             }),
                             borderRadius: 6
                         }]
@@ -84,7 +84,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             data: data.conditions.counts,
                             backgroundColor: data.conditions.labels.map((_, index) => campusPalette[index % campusPalette.length]),
                             borderWidth: 2,
-                            borderColor: '#F7F9F8'
+                            borderColor: '#FFFFFF'
                         }]
                     },
                     options: {
