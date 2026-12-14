@@ -630,11 +630,24 @@ main {
 .footer-campus a {
   color: var(--campus-primary);
   text-decoration: none;
-  transition: color 0.15s;
+  transition: color 0.15s, text-decoration-color 0.15s;
 }
 
 .footer-campus a:hover {
-  color: var(--campus-primary);
+  color: var(--campus-primary-hover);
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+
+.footer-campus > .container > .row h6.text-white,
+.footer-campus > .container > .row > div > .d-flex > .text-white {
+  color: var(--campus-primary) !important;
+  font-weight: 700;
+}
+
+.footer-campus > .container > .row p.text-secondary,
+.footer-campus > .container > .d-flex.text-secondary {
+  color: var(--campus-muted) !important;
 }
 
 .hero-tagline {
@@ -859,8 +872,6 @@ main {
   color: var(--campus-muted) !important;
 }
 
-.footer-campus .text-secondary,
-.footer-campus .text-muted,
 .bg-dark .text-secondary,
 .bg-dark .text-muted {
   color: #CED4DA !important;
